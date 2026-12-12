@@ -6,7 +6,7 @@ On this data, one is. Search went from a 0.84% error rate to 2.70%, and its medi
 
 ## Run it
 
-Requires Node 20 or newer. There are no dependencies to install.
+Requires Node 26, the version it was developed and tested on (Vercel no longer supports Node 20). There are no dependencies to install.
 
 ```
 npm start      # then open http://localhost:3000
@@ -62,7 +62,7 @@ The result does not depend on row order (tested by shuffling the input).
 
 - No per-row schema validation. Rows that are not objects are skipped, and malformed field values are not reported individually.
 - Thresholds are untuned. There is no date-range filter or search.
-- Tests were run on a newer Node than 20; `package.json` declares Node 20 or newer.
+- Developed and tested on Node 26 only. I have not tested other Node versions.
 - Vercel: DEPLOY-LINE-HERE
 
 ## What I would change
