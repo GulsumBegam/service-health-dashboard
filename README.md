@@ -1,57 +1,78 @@
 # Service Health
 
-## 1. TITLE AND PURPOSE
+A morning page for an operations lead with ten minutes. It is built from 30 days of usage data for eight services (`service-usage.json`) and answers one question first: is any service getting worse?
 
-This is a morning service-health page for an operations lead with ten minutes, built from 30 days of usage data for 8 services. It first shows whether any service is getting worse.
+On this data, one is. Search went from a 0.84% error rate to 2.70%, and its median p95 latency went from 264 ms to 1,102 ms. No other service is flagged.
 
-## 2. HOW TO RUN
+## Run it
 
-- Requirements: Node 20 or newer; there are no dependencies to install.
-- Run `npm start`, then open http://localhost:3000.
-- Run `npm test` to run the tests. In Windows PowerShell, use `npm.cmd test` if script execution policy blocks `npm`.
-- Layout: `lib/` (shared cleaning, metrics, and data loading), `api/` (three Vercel-style functions), `server.js` (local server), `public/` (page), `tests/`.
+Requires Node 20 or newer. There are no dependencies to install.
 
-## 3. WHAT THE PAGE SHOWS
+```
+npm start      # then open http://localhost:3000
+npm test       # on Windows PowerShell, use npm.cmd if scripts are blocked
+```
 
-The banner lists services that meet the getting-worse rule. The error-rate card compares the last 7 days with the previous 7; the cost card does the same. The p95 card shows the worst p95 day for all services, or the selected service's median p95 for the current 7-day window with its worst day in the detail. The latency card does not show a previous-window comparison.
+| Path | What it holds |
+|---|---|
+| `lib/` | Pure logic: cleaning (`clean.js`), metrics (`metrics.js`), data loading (`api-data.js`) |
+| `api/` | Three Vercel-style functions: `services`, `summary`, `daily` |
+| `server.js` | Local server for the page and the same API handlers |
+| `public/` | The page (plain HTML, CSS and JavaScript, no build step) |
+| `tests/` | `node:test` tests |
 
-The services table is sorted by error-rate change, largest increase first, with unavailable changes last. The service filter selects a service or all services. The daily chart shows error rate for the selected service; in the all-services view it chooses a flagged service, or the service with the largest change if none is flagged. Data notes describe cleaned rows and missing service-days.
+## What the page shows
 
-The windows are anchored on the latest date in the data: that date and the previous 6 calendar days, compared with the 7 calendar days before them.
+- **Banner** naming any service that meets the "getting worse" rule, with its two error rates.
+- **Three cards** comparing the last 7 days with the previous 7: error rate, p95 latency (worst day; per-service median once a service is selected) and cost.
+- **Services table**, worst change first. Click a row, or use the dropdown, to filter.
+- **Daily error-rate chart** for the selected service. On "All services" it shows the flagged service, with a line for the previous 7-day rate. Missing days are gaps, not zeros.
+- **Data notes** listing everything the cleaning step changed.
 
-## 4. DATA PROBLEMS I FOUND AND WHAT I DID
+Windows are anchored on the latest date in the data (Oct 30): Oct 24 to 30 versus Oct 17 to 23, never "today".
 
-- **Inconsistent service name:** `service-usage.json` contains both `Payments-API` and `payments-api`. Names are lowercased. When normalized names collide with different values, the already-lowercase row is retained.
-- **Exact duplicate:** `payments-api` has two identical rows on 2026-10-12 (92,895 requests, 280 errors, p95 167 ms, cost $92.04). One is dropped and a note is shown.
-- **2026-10-19 collision:** the canonical `payments-api` row has 95,398 requests and p95 183 ms; the `Payments-API` row has 588,035 requests and p95 46 ms. The second row resembles nearby `web-gateway` data: web-gateway has 346,739 requests / 43 ms on Oct 18 and 583,390 / 45 ms on Oct 20, and no row on Oct 19. It looks like web-gateway data, but that is an inference, not proof. The row is excluded rather than reassigned or merged, with a visible note. Reassigning it to web-gateway was the alternative; it was not chosen because the source does not prove that service identity.
-- **Missing web-gateway row:** there is no `web-gateway` row on 2026-10-19. The page shows a gap; it is never filled with zero.
-- **Null p95:** `media-resize` on 2026-10-05 and `auth-api` on 2026-10-15 have null `p95_ms`. Those values are excluded from latency statistics.
-- **Negative cost:** `search` has cost -$130.28 on 2026-10-09. It is excluded from totals and counted as an excluded day. The sign is not flipped because assuming a sign error would be a guess.
+## Data problems and what I did
 
-I found no other data issue in `service-usage.json` beyond these cases.
+| Problem | Decision and reason |
+|---|---|
+| `Payments-API` vs `payments-api` | Names are lowercased. |
+| Exact duplicate: `payments-api` on 2026-10-12 | One copy dropped, with a note. |
+| **2026-10-19 collision.** After lowercasing, two `payments-api` rows share that date: 95,398 requests / p95 183 ms (normal for payments-api), and the `Payments-API` row at 588,035 requests / p95 46 ms | The lowercase row is kept and the other excluded, with a note naming both. The excluded row looks like `web-gateway` data (web-gateway had 346,739 requests / 43 ms on Oct 18 and 583,390 / 45 ms on Oct 20, and has no row on Oct 19). That is an inference, not proof, so I did not reassign it. Reassigning would have filled a gap on a guess. Merging would have double-counted. |
+| `web-gateway` has no row on 2026-10-19 | Shown as a gap, never filled with zero. |
+| Null `p95_ms` (media-resize 2026-10-05, auth-api 2026-10-15) | Excluded from latency statistics. |
+| Negative cost on search, 2026-10-09 (-130.28) | Excluded from totals and counted as an excluded day. The sign is not flipped, because assuming a sign error is also a guess. |
 
-## 5. WHY THESE NUMBERS
+The result does not depend on row order (tested by shuffling the input).
 
-Error rate is total errors divided by total requests. This is request-weighted, so busy days count more; averaging daily rates would give low-volume and high-volume days equal weight. For latency, the all-services summary shows the worst p95 row in the period. Service summaries use a median of that service's valid p95 rows, so the median does not mix services. Cost totals sum valid costs; negative costs are excluded.
+## Why these numbers
 
-A service is "getting worse" when its last-7-day error rate is at least 1.5 times its previous-7-day rate **and** at least 0.5 percentage points higher. The ratio catches large relative jumps; the absolute floor stops tiny rates from triggering on small noisy changes. The 1.5x and 0.5 pp thresholds are my judgement, not values derived from incident history. Changes under 0.05 percentage points are displayed as flat.
+- **Error rate** is total errors divided by total requests, so busy days count more. Averaging daily rates would give a quiet day the same weight as a busy one.
+- **p95 latency**: for all services, the single worst day and which service it belongs to. A median across services would mix 45 ms gateways with 900 ms reports and mean nothing. Medians are per service.
+- **Cost**: total over the window, with the number of excluded days shown.
+- **"Getting worse"** means the last-7-day error rate is at least 1.5x the previous 7 and at least 0.5 percentage points higher. The ratio catches large relative jumps. The floor stops tiny rates from triggering on noise. Both thresholds are my judgement, not derived from incident history, and are named constants in `lib/metrics.js`.
+- **Flat**: error-rate changes under 0.05 percentage points (and cost changes of 1% or less) show as flat, so rounding noise does not look like a trend.
 
-The API reports search at 0.84% error rate in the previous 7 days and 2.70% in the last 7 days. Its median p95 rose from 264 ms to 1,102 ms. Search is the only service flagged by the rule.
+## How I checked my work
 
-## 6. HOW I CHECKED MY WORK
+- `npm test` passed 31 tests when last run. They cover cleaning and notes, order independence, the 10-19 collision, request-weighted error rate, windows and the flag, null and gap handling, the API handlers (including the unknown-service 404), chart scaling, number formatting and a path-traversal request against the local server.
+- I ran the app and checked the page in a browser. Codex's headless Chrome checks covered the service filter, the Oct 19 gap, the banner, a 375 px viewport and keyboard focus.
+- Not tested: a physical phone, other browsers, a screen reader.
 
-`npm test` currently passes 31 tests. The tests cover cleaning and notes, order independence, request-weighted error rate, window boundaries and the worsening flag, null p95 and missing-day gaps, API handlers and the unknown-service 404, chart scales, formatting, and the local static path-traversal request.
+## Limits
 
-The project manual browser checks covered the service filter, the Oct 19 gap, the banner, a 375 px viewport, and keyboard focus. It was not tested on a physical phone, other browsers, or a screen reader.
+- No per-row schema validation. Rows that are not objects are skipped, and malformed field values are not reported individually.
+- Thresholds are untuned. There is no date-range filter or search.
+- Tests were run on a newer Node than 20; `package.json` declares Node 20 or newer.
+- Vercel: DEPLOY-LINE-HERE
 
-## 7. NOT DONE / LIMITS
+## What I would change
 
-There is no per-row schema validation. Rows that are not objects are skipped with a note; malformed field values are not reported individually. The thresholds are not tuned against incident history. There is no date-range filter or search. Vercel configuration is present, but this repository contains no evidence that it has been deployed or verified on Vercel.
+Add per-row schema validation. The file already has six kinds of bad data, and a seventh would pass through silently or reach the metrics. Validation would turn each one into an explicit, reported decision.
 
-## 8. ONE THING I WOULD CHANGE
+## How I used AI
 
-Add per-row schema validation so malformed rows produce an actionable error instead of being silently skipped or reaching the metrics. The file already has five kinds of data problems (counting the service-name collision and casing issue as one); without validation, a sixth kind could go unnoticed.
+I built this with Codex in stages: an audit and plan with no code, then cleaning and metrics with tests, the API, the page, and a review pass.
 
-## 9. HOW I USED CODEX
+I also used two other AI assistants. ChatGPT helped me understand the logic and the concepts I had doubts about, such as why error rate has to be request-weighted and how the comparison windows work. Claude helped me plan the work, write the prompts and review each result. It cross-checked Codex's data audit against the file and found a wrong claim (Codex said there was no normal `payments-api` row on 10-19, but there is one).
 
-I used Codex in stages: first an audit and plan with no code, then cleaning and metrics with tests, then the API, then the page, then a review pass. [CHANGED/THREW AWAY: ...]
+Corrections along the way: the first plan proposed "daily cost change" as a headline number, so I specified 7-day comparisons; the excluded-row note was contradictory; an all-services median mixed different services; and the status pills rendered as stretched ovals.
