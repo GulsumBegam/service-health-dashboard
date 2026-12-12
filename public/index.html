@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service health</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/format.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <p id="loading" class="state" role="status">Loading service health…</p>
+    <section id="failure" class="state error-state" hidden>
+      <p id="error-message">Service data could not be loaded.</p>
+      <button id="retry" type="button">Retry</button>
+    </section>
+    <section id="empty" class="state" hidden>No service usage data is available.</section>
+
+    <div id="dashboard" hidden>
+      <header class="header">
+        <div>
+          <p class="eyebrow">OPERATIONS · MORNING BRIEF</p>
+          <h1>Service health</h1>
+          <p id="period" class="muted"></p>
+        </div>
+        <label class="filter-label" for="service-filter">Service
+          <select id="service-filter" aria-label="Filter by service"></select>
+        </label>
+      </header>
+
+      <section id="alert" class="alert" role="alert" hidden></section>
+      <section id="cards" class="cards" aria-label="Last seven day summary"></section>
+
+      <section class="panel" aria-labelledby="services-title">
+        <div class="section-heading"><div><p class="eyebrow">RELIABILITY</p><h2 id="services-title">Services</h2></div><p class="muted">Select a row to filter the brief.</p></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Service</th><th scope="col">Last 7 error rate</th><th scope="col">Previous 7 error rate</th><th scope="col">Change</th><th scope="col">Median p95</th><th scope="col">Status</th></tr></thead>
+            <tbody id="service-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel chart-panel" aria-labelledby="chart-heading">
+        <div class="section-heading"><div><p class="eyebrow">DAILY TREND</p><h2 id="chart-heading">Daily error rate</h2></div></div>
+        <p id="chart-context" class="chart-context" hidden></p>
+        <div id="chart" class="chart"></div>
+      </section>
+
+      <details id="notes-panel" class="panel notes-panel">
+        <summary id="notes-summary">Data notes</summary>
+        <ul id="notes"></ul>
+      </details>
+    </div>
+  </main>
+</body>
+</html>
