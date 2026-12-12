@@ -63,11 +63,11 @@ The result does not depend on row order (tested by shuffling the input).
 - No per-row schema validation. Rows that are not objects are skipped, and malformed field values are not reported individually.
 - Thresholds are untuned. There is no date-range filter or search.
 - Developed and tested on Node 26 only. I have not tested other Node versions.
-- Vercel: DEPLOY-LINE-HERE
+- Vercel: Deployed at https://service-health-dashboard-safeai.vercel.app
 
 ## What I would change
 
-Add per-row schema validation. The file already has six kinds of bad data, and a seventh would pass through silently or reach the metrics. Validation would turn each one into an explicit, reported decision.
+Add per-row schema validation. The file already has six kinds of bad data, and a seventh would pass through silently or reach the metric. Validation would turn each one into an explicit, reported decision.
 
 ## How I used AI
 
